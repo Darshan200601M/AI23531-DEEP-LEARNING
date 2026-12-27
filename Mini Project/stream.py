@@ -2,8 +2,8 @@ import streamlit as st
 import tensorflow as tf
 import numpy as np
 from PIL import Image
-import cv2
-import time
+
+from leaf_model import LABELS, MODEL_PATH, prepare_image
 
 # -------------------- Page setup --------------------
 st.set_page_config(
@@ -12,25 +12,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
-MODEL_PATH = "plant_disease_cnn7_best.keras"
-IMG_SIZE = 224
-
-LABELS = [
-    "Apple - Apple Scab", "Apple - Black Rot", "Apple - Cedar Apple Rust", "Apple - Healthy",
-    "Blueberry - Healthy", "Cherry - Powdery Mildew", "Cherry - Healthy",
-    "Corn (Maize) - Cercospora Leaf Spot / Gray Leaf Spot", "Corn (Maize) - Common Rust",
-    "Corn (Maize) - Northern Leaf Blight", "Corn (Maize) - Healthy",
-    "Grape - Black Rot", "Grape - Black Measles (Esca)", "Grape - Leaf Blight (Isariopsis Leaf Spot)", "Grape - Healthy",
-    "Orange - Citrus Greening (Huanglongbing)", "Peach - Bacterial Spot", "Peach - Healthy",
-    "Bell Pepper - Bacterial Spot", "Bell Pepper - Healthy",
-    "Potato - Early Blight", "Potato - Late Blight", "Potato - Healthy",
-    "Raspberry - Healthy", "Soybean - Healthy", "Squash - Powdery Mildew",
-    "Strawberry - Leaf Scorch", "Strawberry - Healthy",
-    "Tomato - Bacterial Spot", "Tomato - Early Blight", "Tomato - Late Blight",
-    "Tomato - Leaf Mold", "Tomato - Septoria Leaf Spot", "Tomato - Spider Mites (Two-Spotted Spider Mite)",
-    "Tomato - Target Spot", "Tomato - Yellow Leaf Curl Virus", "Tomato - Mosaic Virus", "Tomato - Healthy"
-]
 
 # -------------------- Styling --------------------
 st.markdown("""
@@ -93,9 +74,7 @@ def load_model():
     return tf.keras.models.load_model(MODEL_PATH, compile=False)
 
 def predict(image):
-    image = image.convert("RGB").resize((IMG_SIZE, IMG_SIZE))
-    array = np.asarray(image, dtype=np.float32) / 255.0
-    probabilities = model.predict(np.expand_dims(array, axis=0), verbose=0)[0]
+    probabilities = model.predict([prepare_image(image)], verbose=0)[0]
     top_indices = np.argsort(probabilities)[::-1][:3]
     idx = int(top_indices[0])
     return LABELS[idx], float(probabilities[idx] * 100), [
@@ -122,7 +101,7 @@ with st.sidebar:
       </div>
       """, unsafe_allow_html=True)
     st.markdown("### Workspace")
-    mode = st.radio("Choose an analysis mode", ["Upload leaf image", "Live camera"], label_visibility="collapsed")
+    mode = st.radio("Choose an analysis mode", ["Upload leaf image", "Camera snapshot"], label_visibility="collapsed")
     st.markdown("---")
     st.markdown("### About")
     st.markdown("<p style='color:#D3E5D7 !important;font-size:.88rem;line-height:1.65'>An image-based deep learning prototype for classifying 38 plant health and disease categories.</p>", unsafe_allow_html=True)
@@ -156,7 +135,7 @@ if mode == "Upload leaf image":
         if uploaded:
             try:
                 image = Image.open(uploaded).convert("RGB")
-                st.image(image, caption="Image submitted for analysis", use_container_width=True)
+                st.image(image, caption="Image submitted for analysis", width="stretch")
             except Exception:
                 st.error("This image could not be opened. Please try a JPG or PNG file.")
                 image = None
@@ -168,7 +147,6 @@ if mode == "Upload leaf image":
         if image is not None:
             with st.spinner("Analyzing leaf image…"):
                 label, confidence, top3 = predict(image)
-                time.sleep(0.25)
             state = health_state(label)
             st.markdown(f"""
               <div class="result-box">
@@ -186,12 +164,12 @@ if mode == "Upload leaf image":
         else:
             st.markdown('<div class="panel" style="background:#F8FBF8"><div class="panel-title">Ready for analysis</div><p class="panel-copy">Your prediction and top alternatives will appear here after you upload an image.</p></div>', unsafe_allow_html=True)
 else:
-    st.markdown('<div class="panel-title">Live camera analysis</div><div class="panel-copy">Use your device camera to analyze frames. Camera access depends on your browser and local environment.</div>', unsafe_allow_html=True)
-    st.info("For a reliable live camera experience, this implementation uses Streamlit's camera input. Capture a frame to analyze it.")
+    st.markdown('<div class="panel-title">Camera snapshot</div><div class="panel-copy">Use your device camera to analyze frames. Camera access depends on your browser and local environment.</div>', unsafe_allow_html=True)
+    st.info("Take a photo of a single leaf to see the top three predictions.")
     camera_image = st.camera_input("Capture a leaf image")
     if camera_image is not None:
         image = Image.open(camera_image).convert("RGB")
-        st.image(image, caption="Captured leaf image", use_container_width=True)
+        st.image(image, caption="Captured leaf image", width="stretch")
         with st.spinner("Analyzing captured image…"):
             label, confidence, top3 = predict(image)
         st.markdown(f"""
