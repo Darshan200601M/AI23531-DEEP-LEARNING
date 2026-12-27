@@ -1,122 +1,85 @@
 # 🌿 GreenLeaf AI
-### Plant Disease Detection Using Deep Learning
 
-GreenLeaf AI is a deep learning application that identifies plant health and disease categories from leaf images using a custom 7-layer Convolutional Neural Network (CNN).
+**Plant Disease Detection Using Deep Learning**
 
-The application provides an interactive interface built with Streamlit, allowing users to upload leaf images or capture images using a camera for classification.
+Upload a leaf photo or take a camera snapshot to compare the model's three highest-scoring labels. GreenLeaf AI recognizes 38 healthy and diseased leaf categories across 14 crops. The Streamlit app includes a trained TensorFlow/Keras model, so you can try it without the training dataset.
 
----
+[Run locally](#run-locally) · [Validation results](#validation-results) · [Training notebook](./Plant_Disease_Detection_7_Layer%20-nb.ipynb)
 
-## 📌 Project Overview
+![GreenLeaf AI application demonstration](./GifDemo.gif)
 
-Plant diseases can affect agricultural productivity and crop quality. Identifying visible symptoms early can help farmers and agricultural professionals investigate potential plant health problems.
+## Validation results
 
-GreenLeaf AI uses deep learning and computer vision to classify plant leaf images into 38 predefined plant health and disease categories.
+The [saved notebook](./Plant_Disease_Detection_7_Layer%20-nb.ipynb) reports **92.28% validation accuracy** on 1,140 images. Training used 4,560 images from a PlantVillage subset. Each of the 38 classes contributed 30 validation images.
 
-The system uses a trained CNN model built with TensorFlow and Keras.
+| Metric | Validation score |
+| --- | ---: |
+| Accuracy | 92.28% |
+| Macro precision | 92.81% |
+| Macro recall | 92.28% |
+| Macro F1 | 92.27% |
 
-### 🎯 Objectives
+Performance varied across classes. For example, the model identified 23 of 30 grape black rot images correctly (76.67% recall). The same validation split guided checkpoint selection. Independent field performance remains unmeasured.
 
-- Develop a CNN-based plant disease classification system.
-- Classify plant leaf images into predefined categories.
-- Apply image preprocessing techniques before prediction.
-- Display prediction labels and model confidence scores.
-- Provide an interactive web interface using Streamlit.
-- Explore the practical application of deep learning in agriculture.
+**Interpreting a prediction.** The model always chooses from the 38 known categories, even for an unrelated photo. Its softmax scores rank alternatives. The scores are uncalibrated, so a high score alone cannot confirm a plant disease. Lighting, backgrounds and unfamiliar symptoms can change the result.
 
----
+## Run locally
 
-## ✨ Features
+Use Python 3.11. In Windows PowerShell, run the commands below from the folder where you want to clone the repository. If you already have a copy, open `Mini Project` and start at the virtual environment command.
 
-- 🌱 **Deep Learning Classification:** Uses a trained 7-layer CNN.
-- 🍃 **38 Output Categories:** Supports plant health and disease classification.
-- 🖼️ **Image Upload:** Upload JPG, JPEG, or PNG leaf images.
-- 📷 **Camera Input:** Capture leaf images for analysis.
-- 📊 **Prediction Confidence:** Displays the model's output score.
-- ⚡ **Interactive Interface:** Built using Streamlit.
-- 🧠 **Image Preprocessing:** Resizes images to 224 × 224 pixels.
-- 💻 **Local Execution:** Runs on a computer with the required dependencies installed.
+```powershell
+git clone https://github.com/Darshan200601M/AI23531-DEEP-LEARNING.git
+Set-Location "AI23531-DEEP-LEARNING\Mini Project"
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe check_model.py
+.\.venv\Scripts\python.exe -m streamlit run stream.py
+```
 
----
+On macOS or Linux, open `Mini Project` and run the following commands with a compatible Python 3.11 installation.
 
-## 🛠️ Technologies Used
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python check_model.py
+.venv/bin/python -m streamlit run stream.py
+```
 
-| Technology | Purpose |
-|---|---|
-| Python | Programming language |
-| TensorFlow | Deep learning framework |
-| Keras | CNN model loading and inference |
-| NumPy | Numerical operations |
-| Pillow (PIL) | Image loading and preprocessing |
-| OpenCV | Image processing |
-| Streamlit | Web application interface |
-| PlantVillage Dataset | Plant leaf image dataset |
+Open the local URL printed by Streamlit. Choose **Upload leaf image** for a JPG or PNG, or **Camera snapshot** to capture a single frame. The camera option requires browser permission.
 
----
+The smoke test checks the bundled model's input and output shapes, RGB conversion and score normalization on synthetic images. To inspect classification quality, see the notebook's classification report and confusion matrix.
 
-## 🧠 Model Architecture
+### Optional desktop interface
 
-The project uses a custom 7-layer Convolutional Neural Network.
+For the desktop app, use a Python installation with Tk support. On Windows, install the extra dependencies and start the app from the same folder. Press **Q** in the camera window to stop capture.
 
-The architecture includes:
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-desktop.txt
+.\.venv\Scripts\python.exe Application.py
+```
 
-- Convolutional layers for extracting visual features.
-- Batch normalization for stabilizing training.
-- ReLU activation functions.
-- Max-pooling layers for spatial downsampling.
-- Dropout layers for regularization.
-- Global average pooling.
-- Fully connected classification layers.
-- Softmax output for 38 categories.
+## Project files
 
-### Model Input
+| File | What it does |
+| --- | --- |
+| [stream.py](./stream.py) | Streamlit interface for uploads and camera snapshots |
+| [Application.py](./Application.py) | Optional Tk desktop interface with OpenCV webcam capture |
+| [leaf_model.py](./leaf_model.py) | Shared model path, class labels and image preprocessing with Pillow and NumPy |
+| [check_model.py](./check_model.py) | Offline check of the saved model and its predictions |
+| [Training notebook](./Plant_Disease_Detection_7_Layer%20-nb.ipynb) | Training run, evaluation metrics and error analysis |
 
-- Image height: 224 pixels
-- Image width: 224 pixels
-- Color channels: 3 (RGB)
+## How the model works
 
-**Input shape:** `(224, 224, 3)`
+1. Both interfaces use [leaf_model.py](./leaf_model.py) to convert images to RGB, resize them to 224 × 224 and scale pixel values to 0–1.
+2. Seven convolutional layers extract features using batch normalization and ReLU. Max pooling reduces spatial dimensions, and dropout regularizes training.
+3. Global average pooling and a dense layer feed a 38-way softmax classifier. [Streamlit](./stream.py) displays the three highest scores.
 
-### Model Output
+## Training and evaluation
 
-The model produces 38 class scores.
+Open the [notebook](./Plant_Disease_Detection_7_Layer%20-nb.ipynb) in Google Colab. Supply your own PlantVillage subset, update the Drive archive path and verify the extracted class folders match `DATA_DIR`. The dataset is separate from this repository. The [Colab script export](./plant_disease_detection_7_layer.py) also contains notebook shell commands.
 
-**Output shape:** `(38,)` for an individual image.
+The notebook includes data augmentation, validation curves, a confusion matrix, Grad-CAM examples and a TensorFlow Lite export. If you retrain, check the new class indices against `LABELS` in `leaf_model.py` before replacing [the saved model](./plant_disease_cnn7_best.keras).
 
-The application selects the category with the highest output score.
+**Dataset background** · Mohanty, Hughes and Salathé (2016), [Using Deep Learning for Image-Based Plant Disease Detection](https://doi.org/10.3389/fpls.2016.01419).
 
-> Note: A softmax score is not necessarily a calibrated probability of disease or a measure of real-world diagnostic reliability.
-
----
-
-## 🔄 System Workflow
-
-1. The user uploads a plant leaf image or captures one using the camera.
-2. The application loads the image.
-3. The image is converted to RGB format.
-4. The image is resized to 224 × 224 pixels.
-5. Pixel values are normalized to the range 0–1.
-6. The trained CNN processes the image.
-7. The model generates scores for 38 categories.
-8. The category with the highest score is selected.
-9. The application displays the predicted category and confidence score.
-
----
-
-## 📂 Project Structure
-
-```text
-GreenLeaf-AI/
-│
-├── stream.py
-├── Application.py
-├── plant_disease_cnn7_best.keras
-├── plant_disease_detection_7_layer.py
-├── Plant_Disease_Detection_7_Layer-nb.ipynb
-│
-├── PlantVillage_DataSet/
-├── PlantVillage_DataSet.zip
-│
-├── GifDemo.gif
-├── Technical Report.docx
-└── README.md
+Developed for AI23531 Deep Learning at Rajalakshmi Engineering College.

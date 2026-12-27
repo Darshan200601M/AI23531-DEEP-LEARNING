@@ -1,62 +1,17 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from PIL import Image, ImageTk
-import os, json
+from leaf_model import LABELS, MODEL_PATH, prepare_image
 import numpy as np
 import cv2
 import tensorflow as tf
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
-# ---------------- Model ----------------
-MODEL_PATH = r"C:\Users\prana\Desktop\Class Notes\Research Methadology\plant_disease_cnn7_best.keras"
-
 # Load .keras model (new format)
 model = tf.keras.models.load_model(MODEL_PATH, compile=False)
 print("Model loaded successfully!")
 print("Model input shape:", model.input_shape)
-
-# Class labels (ensure same order as training)
-labels = [
-    "Apple - Apple Scab",
-    "Apple - Black Rot",
-    "Apple - Cedar Apple Rust",
-    "Apple - Healthy",
-    "Blueberry - Healthy",
-    "Cherry - Powdery Mildew",
-    "Cherry - Healthy",
-    "Corn (Maize) - Cercospora Leaf Spot / Gray Leaf Spot",
-    "Corn (Maize) - Common Rust",
-    "Corn (Maize) - Northern Leaf Blight",
-    "Corn (Maize) - Healthy",
-    "Grape - Black Rot",
-    "Grape - Black Measles (Esca)",
-    "Grape - Leaf Blight (Isariopsis Leaf Spot)",
-    "Grape - Healthy",
-    "Orange - Citrus Greening (Huanglongbing)",
-    "Peach - Bacterial Spot",
-    "Peach - Healthy",
-    "Bell Pepper - Bacterial Spot",
-    "Bell Pepper - Healthy",
-    "Potato - Early Blight",
-    "Potato - Late Blight",
-    "Potato - Healthy",
-    "Raspberry - Healthy",
-    "Soybean - Healthy",
-    "Squash - Powdery Mildew",
-    "Strawberry - Leaf Scorch",
-    "Strawberry - Healthy",
-    "Tomato - Bacterial Spot",
-    "Tomato - Early Blight",
-    "Tomato - Late Blight",
-    "Tomato - Leaf Mold",
-    "Tomato - Septoria Leaf Spot",
-    "Tomato - Spider Mites (Two-Spotted Spider Mite)",
-    "Tomato - Target Spot",
-    "Tomato - Yellow Leaf Curl Virus",
-    "Tomato - Mosaic Virus",
-    "Tomato - Healthy"
-]
 
 # ---------------- Main Window ----------------
 root = ttk.Window(themename="flatly")  
@@ -133,12 +88,12 @@ def show_realtime():
                 status_label.config(text="Failed to capture frame.", bootstyle="danger")
                 break
             
-            img = cv2.resize(frame, (224, 224)) / 255.0  # updated for keras model input
-            img = np.expand_dims(img, axis=0)
-            preds = model.predict(img, verbose=0)
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            img = prepare_image(Image.fromarray(rgb))
+            preds = model.predict([img], verbose=0)
             pred_class = np.argmax(preds)
             conf = np.max(preds) * 100
-            label = f"{labels[pred_class]} ({conf:.1f}%)"
+            label = f"{LABELS[pred_class]} ({conf:.1f}%)"
             
             cv2.putText(frame, label, (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
             cv2.imshow("🌿 GreenLeaf - Real-Time Detection", frame)
@@ -186,13 +141,12 @@ def show_upload():
         preview_label.image = img_tk
         
         # Prediction
-        test = Image.open(path).resize((224, 224))  # updated input size for keras model
-        x = np.array(test) / 255.0
-        x = np.expand_dims(x, axis=0)
-        preds = model.predict(x, verbose=0)
+        with Image.open(path) as uploaded:
+            x = prepare_image(uploaded)
+        preds = model.predict([x], verbose=0)
         idx = np.argmax(preds)
         conf = np.max(preds) * 100
-        result_label.config(text=f"Prediction: {labels[idx]}\nConfidence: {conf:.1f}%", bootstyle="success")
+        result_label.config(text=f"Prediction: {LABELS[idx]}\nConfidence: {conf:.1f}%", bootstyle="success")
     
     # Buttons
     btn_frame = ttk.Frame(card)
